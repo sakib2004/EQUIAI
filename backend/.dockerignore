@@ -1,0 +1,8 @@
+tests/
+.env
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+models/*.joblib
+models/bge_model/

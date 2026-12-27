@@ -1,0 +1,5 @@
+Extract the adjacent model_artifacts/EquiAI_Handover_v1.0-pilot.zip into this folder:
+
+    python scripts/extract_models.py
+
+(explainer.joblib is already here; it is the SHAP proxy rebuilt from the development data.)

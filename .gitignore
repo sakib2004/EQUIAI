@@ -1,0 +1,44 @@
+**/.env
+**/.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/*.pyc
+
+# model bundle is extracted locally (python backend/scripts/extract_models.py); keep only the explainer in git
+backend/models/*
+!backend/models/explainer.joblib
+!backend/models/EXTRACT_MODEL_ARTIFACTS_HERE.txt
+# Environment secrets
+.env.*
+!.env.example
+
+# Python virtual environments
+venv/
+env/
+
+# Local development files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Docker local data
+*.log
+# Environment secrets
+.env.*
+!**/.env.example
+
+# Python virtual environments
+venv/
+env/
+
+# Local development files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Large model and handover archive
+model_artifacts/EquiAI_Handover_v1.0-pilot.zip

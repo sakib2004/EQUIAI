@@ -1,0 +1,1 @@
+{ "name": "equiai-e2e", "private": true, "version": "1.0.0", "description": "End-to-end check: the app's own api.ts/ai.ts against a running stack", "scripts": { "build": "node build.mjs" }, "devDependencies": { "esbuild": "^0.25.0" } }

@@ -1,0 +1,30 @@
+# Runs the web app and the AI backend together. The database and sign-in stay on your Supabase project.
+#   1. cp backend/.env.example backend/.env   and fill in the Supabase values (service-role key: backend only)
+#   2. python backend/scripts/extract_models.py      (puts the model bundle into backend/models)
+#   3. cp frontend/.env.example .env                 (compose reads EXPO_PUBLIC_* from this file for the web build)
+#   4. docker compose up -d --build
+services:
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      MODEL_DIR: /app/models
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081,http://localhost:19006}
+    volumes:
+      - ./backend/models:/app/models:ro
+    ports:
+      - "8000:8000"
+    mem_limit: 3g
+    restart: unless-stopped
+  web:
+    build:
+      context: ./frontend
+      args:
+        EXPO_PUBLIC_SUPABASE_URL: ${EXPO_PUBLIC_SUPABASE_URL}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${EXPO_PUBLIC_SUPABASE_ANON_KEY}
+        EXPO_PUBLIC_EQUIAI_API_URL: ${EXPO_PUBLIC_EQUIAI_API_URL:-http://localhost:8000/api/v1}
+    ports:
+      - "${PORT:-8080}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

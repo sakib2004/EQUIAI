@@ -1,0 +1,23 @@
+services:
+  equiai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Pass your Supabase credentials at build time
+        # (or set them in a .env file next to this compose file)
+        EXPO_PUBLIC_SUPABASE_URL: ${EXPO_PUBLIC_SUPABASE_URL}
+        EXPO_PUBLIC_SUPABASE_ANON_KEY: ${EXPO_PUBLIC_SUPABASE_ANON_KEY}
+        EXPO_PUBLIC_EQUIAI_API_URL: ${EXPO_PUBLIC_EQUIAI_API_URL:-http://localhost:8000/api/v1}
+    ports:
+      - "${PORT:-8080}:80"
+    restart: unless-stopped
+    # Optional: attach to a custom network if you also run self-hosted Supabase
+    # networks:
+    #   - equiai-net
+
+# Uncomment below if you want to run a local Supabase stack alongside the app.
+# Requires the official supabase/docker repo or your own compose.
+# networks:
+#   equiai-net:
+#     external: true

@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.2.0
+psycopg2-binary==2.9.13
+# only for running the tests without PyTorch (tests/numpy_bge.py re-implements BGE on the saved weights)
+safetensors
