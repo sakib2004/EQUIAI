@@ -102,6 +102,9 @@ export default function Auth({
       // No session yet (typical after admin sent a temporary password):
       // sign in with email + temporary password, then set the new password.
       if (!sess.session) {
+        if (recovery) {
+          throw new Error('This verification or reset link did not create a secure session. Request a new email link and open it in the same browser.');
+        }
         const em = email.trim().toLowerCase();
         if (!em) throw new Error('Enter your university email.');
         if (!tempPw) throw new Error('Enter the temporary password from your admin email, then choose a new password.');
@@ -328,7 +331,7 @@ export default function Auth({
             {(!mustChange || needsTempSignIn) ? <Field icon="✉" placeholder="you@university.edu" value={email} onChangeText={setEmail} keyboardType="email-address" /> : null}
             {needsTempSignIn ? <Field icon="🔑" secure placeholder="Temporary password (from admin email)" value={tempPw} onChangeText={setTempPw} /> : null}
             {!reg ? <Field icon="🔒" secure placeholder={mustChange ? 'New password' : 'Password'} value={pw} onChangeText={setPw} /> : null}
-            {(reg || mustChange) && !reg ? <Field icon="🔒" secure placeholder="Confirm new password" value={pw2} onChangeText={setPw2} /> : null}
+            {mustChange ? <Field icon="🔒" secure placeholder="Confirm new password" value={pw2} onChangeText={setPw2} /> : null}
 
             {reg && !mustChange ? (
               <View style={{ marginBottom: 14 }}>
