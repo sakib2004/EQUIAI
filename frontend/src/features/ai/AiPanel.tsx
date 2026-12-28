@@ -141,8 +141,35 @@ export function AiPanel({ r }: { r: Req }) {
       </Card>
     );
   }
+  if (view.loading) {
+    return (
+      <Card tone="tint" style={{ marginBottom: 16 }}>
+        <Kicker>AI check</Kicker>
+        <T size={14} style={{ marginTop: 4 }}>Loading the saved AI prediction…</T>
+      </Card>
+    );
+  }
+  if (view.error) {
+    return (
+      <Card tone="amber" style={{ marginBottom: 16 }}>
+        <Kicker>AI prediction unavailable</Kicker>
+        <T size={13} lh={19} style={{ marginTop: 6 }}>{view.error}</T>
+        <Muted size={12} style={{ marginTop: 6 }}>The request remains available for human review. This message does not change the AI classification or request status.</Muted>
+        <Btn sm variant="outline" title="Retry loading prediction" style={{ marginTop: 10 }} onPress={() => setLocal((x) => x + 1)} />
+        {role === 'admin' && configured ? <Btn sm variant="outline" title="Run AI check again" style={{ marginTop: 8 }} onPress={() => ai.retry(r.id).then(() => { toast('AI check queued'); refresh(); }).catch((e) => toast(e instanceof Error ? e.message : 'Could not queue AI check'))} /> : null}
+      </Card>
+    );
+  }
   const v = view.data; const p = v?.prediction;
-  if (!v || !p) return null;
+  if (!v || !p) {
+    return (
+      <Card tone="amber" style={{ marginBottom: 16 }}>
+        <Kicker>AI prediction not available</Kicker>
+        <T size={13} lh={19} style={{ marginTop: 6 }}>The request is marked as checked, but the backend did not return a linked prediction. An Admin can continue manual review.</T>
+        <Btn sm variant="outline" title="Retry loading prediction" style={{ marginTop: 10 }} onPress={() => setLocal((x) => x + 1)} />
+      </Card>
+    );
+  }
 
   const depth = isAuthor ? v.author?.transparency?.depth : undefined;           // how much explanation the Transparency Agent chose to show the author
   const n = depth ? DEPTH_N[depth] : 5;
