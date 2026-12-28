@@ -189,7 +189,7 @@ export function AiPanel({ r }: { r: Req }) {
       {p.route_reason ? <T size={13} lh={19} style={{ marginTop: 10 }}>{REASON_TEXT[p.route_reason]}{role === 'admin' || isAuthor ? ' A System Admin decides.' : ''}</T> : null}
       {role === 'admin' && p.probabilities ? (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: colors.tint }}>
-          <Muted size={12} w="semi">Model 1 classification scores</Muted>
+          <Muted size={12}>Model 1 classification scores</Muted>
           {Object.entries(p.probabilities).sort((a, b) => b[1] - a[1]).map(([name, value]) => {
             const pct = Math.max(0, Math.min(100, value * 100));
             return (
