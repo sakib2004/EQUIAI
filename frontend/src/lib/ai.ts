@@ -21,6 +21,7 @@ export type AiExplanationPart = {
 };
 export type AiPrediction = {
   id: string; class: AiClass; route_reason: 'ambiguous_class' | 'ambiguous_threshold' | 'low_confidence' | null; advisory: boolean;
+  probabilities: Record<string, number> | null;
   category: string | null; category_top3: string[] | null; no_match: boolean | null; provisions: AiProvision[] | null; truncated: boolean | null;
   explanation: { model1: AiExplanationPart; model2: AiExplanationPart | null } | null; created_at: string;
 };
