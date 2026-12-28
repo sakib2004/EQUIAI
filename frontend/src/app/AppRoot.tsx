@@ -330,7 +330,9 @@ function AppShell() {
       // Supabase recovery links use type=recovery. Signup confirmation links
       // return to this URL with auth=signup so the user can set a fresh password.
       const passwordSetup = /[?&]auth=signup(?:&|$)/i.test(search) || /type=signup/i.test(blob);
-      const recovery = /type=recovery/i.test(blob) || passwordSetup;
+      // PKCE recovery callbacks may return with ?code=... rather than type=recovery.
+      // The explicit auth=recovery marker keeps the app on the password form.
+      const recovery = /[?&]auth=recovery(?:&|$)/i.test(search) || /type=recovery/i.test(blob) || passwordSetup;
       let errorMsg = '';
       if (/otp_expired|access_denied|error_code=otp/i.test(blob)) {
         errorMsg = 'This password reset link is invalid or has expired. Enter your email and choose Forgot password to get a new link.';
