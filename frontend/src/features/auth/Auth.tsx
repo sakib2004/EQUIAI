@@ -187,7 +187,9 @@ export default function Auth({
 
   const forgot = () => run(async () => {
     if (!email.trim()) throw new Error('Enter your email first, then choose Forgot password.');
-    const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : undefined;
+    const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined'
+      ? `${window.location.origin}/?auth=recovery`
+      : undefined;
     const { error } = await supabase.auth.resetPasswordForEmail(
       email.trim().toLowerCase(),
       redirectTo ? { redirectTo } : undefined,
