@@ -146,37 +146,29 @@ export default function Auth({
     const em = email.trim().toLowerCase();
 
     if (reg) {
-      if (!name.trim() || !em || pw.length < 8) throw new Error('Enter your full name and email. Password must be at least 8 characters.');
-      if (pw !== pw2) throw new Error('The two passwords do not match.');
-      const ok = await confirmDialog('Create your EquiAI account with this email?', 'Create account');
+      if (!name.trim() || !em) throw new Error('Enter your full name and university email.');
+      const ok = await confirmDialog('Send an account verification link to this email?', 'Create account');
       if (!ok) return;
-      const { data, error } = await supabase.auth.signUp({
+      // Passwordless signup: Supabase creates the user and sends a verification
+      // magic link. The verified session returns to EquiAI, where the user sets
+      // their permanent password. No temporary password is emailed.
+      const { error } = await supabase.auth.signInWithOtp({
         email: em,
-        password: pw,
         options: {
+          shouldCreateUser: true,
           data: { full_name: name.trim(), requested_role: expectedRole },
-          // After email verification, return to a dedicated password-setup screen.
           emailRedirectTo: Platform.OS === 'web' && typeof window !== 'undefined'
             ? `${window.location.origin}/?auth=signup`
             : undefined,
         },
       });
       if (error) throw error;
-      if (data.user) {
-        await supabase.from('profiles').update({
-          full_name: name.trim(),
-          requested_role: expectedRole,
-          email: em,
-        }).eq('id', data.user.id);
-      }
-      if (!data.session) {
-        setReg(false); setPw(''); setPw2('');
-        setMsg(
-          expectedRole === 'student'
-            ? 'Account created. Check your email and verify your address. After verification, EquiAI will ask you to set your password.'
-            : `Account created. Verify your email first. Your ${expectedRole} access is pending Admin verification; after verification, EquiAI will ask you to set your password.`,
-        );
-      }
+      setReg(false); setPw(''); setPw2('');
+      setMsg(
+        expectedRole === 'student'
+          ? 'Check your email and click the verification link. After verification, EquiAI will ask you to create your password.'
+          : `Check your email and verify your address. After verification, EquiAI will ask you to create your password. Your ${expectedRole} access will remain pending Admin approval.`,
+      );
       return;
     }
 
@@ -209,7 +201,7 @@ export default function Auth({
       ? 'Sign in with the temporary password from your admin email, then choose a permanent password (min. 8 characters).'
       : 'Choose a strong password you will use from now on. Minimum 8 characters.')
     : reg
-      ? 'Create an account with your university email. Faculty and executive roles are confirmed by Admin.'
+      ? 'Register with your university email. You will create your password after verifying your email. Faculty and executive roles need Admin approval.'
       : 'A fairer say for everyone — transparent decisions across students, faculty, and leadership.';
 
   const formTitle = mustChange ? (needsTempSignIn ? 'Set up your password' : 'Choose a new password') : reg ? 'Create your account' : 'Welcome back';
@@ -218,7 +210,7 @@ export default function Auth({
       ? 'Enter your email, temporary password, and a new password.'
       : 'Enter and confirm your new password.')
     : reg
-      ? 'Register with your institutional email.'
+      ? 'Register with your institutional email. Password setup comes after email verification.'
       : 'Sign in with your university email and password. Your role is applied automatically.';
 
   const orbY = orb.interpolate({ inputRange: [0, 1], outputRange: [0, -18] });
@@ -335,8 +327,8 @@ export default function Auth({
             {reg && !mustChange ? <Field icon="👤" placeholder="Full name" value={name} onChangeText={setName} /> : null}
             {(!mustChange || needsTempSignIn) ? <Field icon="✉" placeholder="you@university.edu" value={email} onChangeText={setEmail} keyboardType="email-address" /> : null}
             {needsTempSignIn ? <Field icon="🔑" secure placeholder="Temporary password (from admin email)" value={tempPw} onChangeText={setTempPw} /> : null}
-            <Field icon="🔒" secure placeholder={mustChange ? 'New password' : reg ? 'Create password' : 'Password'} value={pw} onChangeText={setPw} />
-            {(reg || mustChange) ? <Field icon="🔒" secure placeholder="Confirm new password" value={pw2} onChangeText={setPw2} /> : null}
+            {!reg ? <Field icon="🔒" secure placeholder={mustChange ? 'New password' : 'Password'} value={pw} onChangeText={setPw} /> : null}
+            {(reg || mustChange) && !reg ? <Field icon="🔒" secure placeholder="Confirm new password" value={pw2} onChangeText={setPw2} /> : null}
 
             {reg && !mustChange ? (
               <View style={{ marginBottom: 14 }}>
