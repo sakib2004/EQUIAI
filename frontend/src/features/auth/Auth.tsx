@@ -153,7 +153,13 @@ export default function Auth({
       const { data, error } = await supabase.auth.signUp({
         email: em,
         password: pw,
-        options: { data: { full_name: name.trim(), requested_role: expectedRole } },
+        options: {
+          data: { full_name: name.trim(), requested_role: expectedRole },
+          // After email verification, return to a dedicated password-setup screen.
+          emailRedirectTo: Platform.OS === 'web' && typeof window !== 'undefined'
+            ? `${window.location.origin}/?auth=signup`
+            : undefined,
+        },
       });
       if (error) throw error;
       if (data.user) {
@@ -167,8 +173,8 @@ export default function Auth({
         setReg(false); setPw(''); setPw2('');
         setMsg(
           expectedRole === 'student'
-            ? 'Account created. Sign in when ready.'
-            : `Account created. Your ${expectedRole} access is pending Admin verification.`,
+            ? 'Account created. Check your email and verify your address. After verification, EquiAI will ask you to set your password.'
+            : `Account created. Verify your email first. Your ${expectedRole} access is pending Admin verification; after verification, EquiAI will ask you to set your password.`,
         );
       }
       return;
