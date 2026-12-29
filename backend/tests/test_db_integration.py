@@ -1,4 +1,4 @@
-"""Service -> database integration tests. They need a PostgreSQL with the Supabase stand-ins and migrations 001-008 + seeds:
+"""Service -> database integration tests. They need a PostgreSQL with the Supabase stand-ins and migrations 001-011 + seeds:
     tests/db/replay.sh eq      then      DATABASE_URL="host=/tmp port=5544 dbname=eq user=postgres" pytest tests/test_db_integration.py
 Real model output (the actual saved models) is written through the same RPCs the Edge Function uses."""
 import json, math, os, random, uuid
@@ -41,6 +41,37 @@ def triage_into_db(db, engine, rid, **kw):
 
 
 def status(db, rid): return db.one("select status from public.requests where id=%s", (rid,))
+
+
+def test_student_request_waits_for_all_three_groups_before_admin_review(db, U, policy):
+    """Student, Faculty and Executive each get their voting turn before Admin Review."""
+    rid = str(uuid.uuid4())
+    db.run(
+        "insert into public.requests(id,policy_id,title,initiator_id,initiator_name,initiator_role,initiator_kind,status,voting_closes_at) "
+        "values (%s,%s,'Quorum test',%s,'S1','student','student','voting',now()+interval '7 days')",
+        (rid, policy, U["s1"]), fetch=False,
+    )
+    q = db.one(
+        "insert into public.request_questions(request_id,position,question) values (%s,1,'Should this change be made?') returning id",
+        (rid,),
+    )
+
+    # Student turnout is 1/2 (50%) and Executive turnout is 1/1 (100%).
+    # Their yes votes produce 70% weighted support, but Faculty has not voted yet.
+    db.run("select public.cast_vote(%s,'yes',array['cost'],'Student vote')", (q,), user=U["s1"], fetch=False)
+    db.run("select public.cast_vote(%s,'yes',array['cost'],'Executive vote')", (q,), user=U["e1"], fetch=False)
+    assert status(db, rid) == "voting"
+    tally = db.one("select public._tally(%s)", (rid,), role="service_role")
+    assert tally["weighted_pct"] == 70.0
+    assert tally["groups"]["faculty"]["floor_met"] is False
+    assert tally["threshold_met"] is False
+
+    # Faculty's individual vote completes the required group quorum.
+    db.run("select public.cast_vote(%s,'yes',array['cost'],'Faculty vote')", (q,), user=U["f1"], fetch=False)
+    assert status(db, rid) == "threshold_met"
+    tally = db.one("select public._tally(%s)", (rid,), role="service_role")
+    assert tally["all_groups_floor_met"] is True
+    assert tally["threshold_met"] is True
 
 
 def example(examples, klass):
@@ -319,11 +350,14 @@ def test_vote_tally_matches_service_governance_rule(db, U, policy):
         checked += 1; triggered += ref["review_triggered"]
     assert checked == 160 and triggered > 15 and checked - triggered > 15                                              # both outcomes well exercised
 
-    # exact boundaries with custom weights: the Student group is all-yes at exactly 50% turnout, other groups silent.
+    # exact boundaries: all required groups reach 50% turnout; only Student votes yes.
     # Student weight 0.60 -> score exactly 0.60 triggers; 0.59 does not.
-    assert sizes["student"] % 2 == 0
-    half = sizes["student"] // 2
+    half = math.ceil(sizes["student"] * 0.5)
+    half_exec = math.ceil(sizes["executive"] * 0.5)
+    half_fac = math.ceil(sizes["faculty"] * 0.5)
     stu_ids = db.run("select id from public.profiles where role='student' order by id limit %s", (half,))
+    exec_ids = db.run("select id from public.profiles where role='executive' order by id limit %s", (half_exec,))
+    fac_ids = db.run("select id from public.profiles where role='faculty' order by id limit %s", (half_fac,))
     for wstu, wfac, expect in ((0.60, 0.20, True), (0.59, 0.21, False)):
         db.run("update public.governance_settings set w_student_exec=0.20, w_student_fac=%s, w_student_stu=%s where id=1", (wfac, wstu), fetch=False)
         W2 = db.one("select jsonb_build_object('Executive', w_student_exec, 'Faculty', w_student_fac, 'Student', w_student_stu) from public.governance_settings")
@@ -332,8 +366,12 @@ def test_vote_tally_matches_service_governance_rule(db, U, policy):
         q = db.one("insert into public.request_questions(request_id,position,question) values (%s,1,'q') returning id", (rid,))
         for (uid,) in stu_ids:
             db.run("insert into public.responses(question_id,request_id,user_id,role,stance,tags) values (%s,%s,%s,'student','yes',%s)", (q, rid, uid, ["cost"]), fetch=False)
+        for (uid,) in exec_ids:
+            db.run("insert into public.responses(question_id,request_id,user_id,role,stance,tags) values (%s,%s,%s,'executive','no',%s)", (q, rid, uid, ["cost"]), fetch=False)
+        for (uid,) in fac_ids:
+            db.run("insert into public.responses(question_id,request_id,user_id,role,stance,tags) values (%s,%s,%s,'faculty','no',%s)", (q, rid, uid, ["cost"]), fetch=False)
         t = db.one("select public._tally(%s)", (rid,), role="service_role")
-        ref = G.evaluate_vote("student", W2, {g.capitalize(): sizes[g] for g in sizes}, dict(Executive=0, Faculty=0, Student=half), dict(Executive=0, Faculty=0, Student=half))
+        ref = G.evaluate_vote("student", W2, {g.capitalize(): sizes[g] for g in sizes}, dict(Executive=half_exec, Faculty=half_fac, Student=half), dict(Executive=0, Faculty=0, Student=half))
         assert t["groups"]["student"]["floor_met"] is True and ref["participation_floor_met"]["Student"] is True
         assert t["threshold_met"] is expect and ref["review_triggered"] is expect and ref["weighted_score"] == wstu
     # just below 50% turnout: the floor is not met and nothing counts (weight not redistributed)
@@ -345,4 +383,4 @@ def test_vote_tally_matches_service_governance_rule(db, U, policy):
         db.run("insert into public.responses(question_id,request_id,user_id,role,stance,tags) values (%s,%s,%s,'student','yes',%s)", (q, rid, uid, ["cost"]), fetch=False)
     t = db.one("select public._tally(%s)", (rid,), role="service_role")
     assert t["groups"]["student"]["floor_met"] is False and t["weighted_pct"] == 0 and t["threshold_met"] is False
-    db.run("update public.governance_settings set w_student_exec=0.40, w_student_fac=0.30, w_student_stu=0.30 where id=1", fetch=False)
+    db.run("update public.governance_settings set w_student_exec=0.30, w_student_fac=0.30, w_student_stu=0.40 where id=1", fetch=False)
