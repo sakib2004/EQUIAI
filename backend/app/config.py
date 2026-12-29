@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     max_request_chars: int = 5000
 
     # governance defaults (the database setting is the source of truth and is passed with every call)
-    default_weights: dict = dict(Executive=0.40, Faculty=0.30, Student=0.30)
+    default_weights: dict = dict(Executive=0.30, Faculty=0.30, Student=0.40)
     participation_floor: float = 0.50
     trigger: float = 0.60
     min_feedback_events: int = 150
