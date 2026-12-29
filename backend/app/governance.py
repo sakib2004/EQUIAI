@@ -5,7 +5,7 @@ Rules (architecture v7 and the validated pilot rules):
   - a group counts only if its turnout is at least the participation floor (50%); a group below the floor contributes 0
     and its weight is NOT redistributed;
   - weighted score = sum over counted groups of weight * (support / votes), rounded half-up to 4 decimals;
-  - score >= trigger (0.60) only TRIGGERS Executive Body review, it is not an approval.
+  - every required group must first reach the participation floor; then score >= trigger (0.60) moves the request to Admin Review.
 Exact rational arithmetic is used so the result matches the SQL tally (numeric) at the boundaries.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -51,7 +51,7 @@ def evaluate_vote(kind, student_weights, eligible, voted, support, floor="0.5", 
                 all_required_groups_ready=all_required_floor_met,
                 review_triggered=bool(all_required_floor_met and rounded >= Decimal(str(float(trigger)))), trigger=float(trigger),
                 weights={g: float(w[g]) for g in GROUPS},
-                note="A trigger sends the request to Executive Body review; it is NOT an approval. A group below the "
+                note="A trigger sends the request to Admin Review; it is NOT an approval. Every required group must reach the floor. A group below the "
                      "participation floor contributes 0 and its weight is not redistributed. The System Admin never votes.")
 
 
