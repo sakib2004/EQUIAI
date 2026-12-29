@@ -43,7 +43,7 @@ create table if not exists public.governance_settings (
   participation_floor numeric not null default 0.50,   -- a group counts only if responders / group size >= floor
   threshold numeric not null default 0.60,             -- weighted support that triggers admin review
   voting_days int not null default 7,
-  w_student_exec numeric not null default 0.40, w_student_fac numeric not null default 0.30, w_student_stu numeric not null default 0.30,
+  w_student_exec numeric not null default 0.30, w_student_fac numeric not null default 0.30, w_student_stu numeric not null default 0.40,
   w_staff_exec numeric not null default 0.50,  w_staff_fac numeric not null default 0.50
 );
 insert into public.governance_settings(id) values (1) on conflict (id) do nothing;
@@ -150,32 +150,71 @@ returns void language sql security definer set search_path = public as $$
 
 create or replace function public._tally(p_request uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare r public.requests; s public.governance_settings; q uuid; w jsonb; g text;
-  n_yes int; n int; sz int; part numeric; met boolean; share numeric; wt numeric; score numeric := 0; groups jsonb := '{}'::jsonb;
+declare
+  r public.requests;
+  s public.governance_settings;
+  q uuid;
+  w jsonb;
+  g text;
+  n_yes int;
+  n int;
+  sz int;
+  part numeric;
+  met boolean;
+  share numeric;
+  wt numeric;
+  score numeric := 0;
+  all_groups_floor_met boolean := true;
+  groups jsonb := '{}'::jsonb;
 begin
   select * into r from public.requests where id = p_request;
+  if not found then raise exception 'Request not found'; end if;
   select * into s from public.governance_settings where id = 1;
   select id into q from public.request_questions where request_id = p_request order by position limit 1;
+
   if r.initiator_kind = 'student' then
     w := jsonb_build_object('executive', s.w_student_exec, 'faculty', s.w_student_fac, 'student', s.w_student_stu);
   else
     w := jsonb_build_object('executive', s.w_staff_exec, 'faculty', s.w_staff_fac);
   end if;
-  foreach g in array array['executive','faculty','student'] loop
-    if not (w ? g) then groups := groups || jsonb_build_object(g, jsonb_build_object('required', false)); continue; end if;
+
+  foreach g in array array['executive', 'faculty', 'student'] loop
+    if not (w ? g) then
+      groups := groups || jsonb_build_object(g, jsonb_build_object('required', false));
+      continue;
+    end if;
     wt := (w->>g)::numeric;
-    select count(*) filter (where stance = 'yes'), count(*) into n_yes, n from public.responses where question_id = q and role = g;
+    select count(*) filter (where stance = 'yes'), count(*) into n_yes, n
+      from public.responses where question_id = q and role = g;
     select count(*) into sz from public.profiles where role = g;
     part := case when sz > 0 then n::numeric / sz else 0 end;
-    met := sz > 0 and part >= s.participation_floor;
+    met := sz > 0 and n > 0 and part >= s.participation_floor;
     share := case when n > 0 then n_yes::numeric / n else 0 end;
-    if met then score := score + wt * share; end if;
-    groups := groups || jsonb_build_object(g, jsonb_build_object('required', true, 'weight', wt, 'yes', n_yes, 'responders', n, 'size', sz,
+
+    if not met then
+      all_groups_floor_met := false;
+    else
+      score := score + wt * share;
+    end if;
+
+    groups := groups || jsonb_build_object(g, jsonb_build_object(
+      'required', true, 'weight', wt, 'yes', n_yes, 'responders', n, 'size', sz,
       'participation', round(part, 3), 'floor_met', met, 'share', round(share, 3),
-      'points', round(wt * share * 100, 1), 'counted', case when met then round(wt * share * 100, 1) else 0 end));
+      'points', round(wt * share * 100, 1),
+      'counted', case when met then round(wt * share * 100, 1) else 0 end
+    ));
   end loop;
-  return jsonb_build_object('kind', r.initiator_kind, 'weighted_pct', round(score * 100, 1), 'threshold_pct', s.threshold * 100,
-    'floor_pct', s.participation_floor * 100, 'threshold_met', score >= s.threshold, 'groups', groups);
+
+  score := round(score, 4);
+  return jsonb_build_object(
+    'kind', r.initiator_kind,
+    'weighted_pct', round(score * 100, 1),
+    'threshold_pct', s.threshold * 100,
+    'floor_pct', s.participation_floor * 100,
+    'all_groups_floor_met', all_groups_floor_met,
+    'threshold_met', all_groups_floor_met and score >= s.threshold,
+    'groups', groups
+  );
 end $$;
 
 create or replace function public.evaluate_threshold(p_request uuid) returns void
