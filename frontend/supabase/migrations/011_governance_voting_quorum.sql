@@ -124,5 +124,36 @@ begin
 end
 $$;
 
+-- Reopen older threshold_met requests if the corrected tally says the new group quorum
+-- or weighted trigger has not actually been satisfied. Give voters a fresh voting window.
+do $
+declare
+  x record;
+  days_to_vote integer;
+begin
+  select voting_days into days_to_vote from public.governance_settings where id = 1;
+  for x in
+    select r.id
+    from public.requests r
+    where r.status = 'threshold_met'
+      and not coalesce((public._tally(r.id)->>'threshold_met')::boolean, false)
+  loop
+    update public.requests
+    set status = 'voting',
+        threshold_met_at = null,
+        voting_closes_at = now() + make_interval(days => days_to_vote)
+    where id = x.id;
+
+    insert into public.audit_log(request_id, actor_id, action, detail)
+    values (
+      x.id,
+      null,
+      'voting_reopened_for_quorum',
+      jsonb_build_object('reason', 'Voting reopened because the corrected group quorum or weighted threshold was not satisfied.')
+    );
+  end loop;
+end
+$;
+
 -- evaluate_threshold() and cast_vote() already call _tally(), so they now keep voting
 -- open until every required group reaches quorum and the weighted score is >= 60%.
