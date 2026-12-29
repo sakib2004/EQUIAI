@@ -95,7 +95,9 @@ export function Standing() {
             <Muted size={13} style={{ marginTop: 4 }}>
               {t.threshold_met
                 ? `Support · ${t.threshold_pct}% threshold reached`
-                : `Support · ${t.threshold_pct}% needed to advance`}
+                : !t.all_groups_floor_met && t.weighted_pct >= t.threshold_pct
+                  ? `Weighted threshold reached · waiting for every required group to reach ${t.floor_pct}% turnout`
+                  : `Support · ${t.threshold_pct}% needed to advance`}
             </Muted>
             <Row style={{ gap: 16, justifyContent: 'center', flexWrap: 'wrap', marginTop: 14 }}>
               {rows.filter((x) => t.groups[x[1]].required).map(([name, key, color]) => {
