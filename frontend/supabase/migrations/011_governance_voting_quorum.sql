@@ -126,7 +126,7 @@ $$;
 
 -- Reopen older threshold_met requests if the corrected tally says the new group quorum
 -- or weighted trigger has not actually been satisfied. Give voters a fresh voting window.
-do $
+do $$
 declare
   x record;
   days_to_vote integer;
@@ -153,7 +153,7 @@ begin
     );
   end loop;
 end
-$;
+$$;
 
 -- evaluate_threshold() and cast_vote() already call _tally(), so they now keep voting
 -- open until every required group reaches quorum and the weighted score is >= 60%.
