@@ -85,7 +85,7 @@ export default function Dashboard() {
       const tm = reqs.find((r) => r.status === 'threshold_met');
       const er = reqs.find((r) => r.status === 'exec_review');
       const rp = reqs.find((r) => r.status === 'ready_to_publish');
-      if (role === 'admin' && tm) alert = { label: 'Approval required', text: `“${tm.title}” passed the support threshold. Confirm scope and evidence before sending forward.`, btn: 'Review checklist', to: 'approve', params: { id: tm.id } };
+      if (role === 'admin' && tm) alert = { label: 'Admin Review required', text: `“${tm.title}” has completed the required group participation and reached the weighted support threshold. Review the results before sending it forward.`, btn: 'Review checklist', to: 'approve', params: { id: tm.id } };
       else if (role === 'admin' && sr) alert = { label: 'Scope review needed', text: `“${sr.title}” is waiting before voting can open.`, btn: 'Open request', to: 'request', params: { id: sr.id } };
       else if (role === 'admin' && rp) alert = { label: 'Ready to publish', text: `“${rp.title}” is approved. Set the effective date and publish.`, btn: 'Open request', to: 'request', params: { id: rp.id } };
       else if (role === 'executive' && er) alert = { label: 'Decision due', text: `“${er.title}” awaits an Executive Committee decision.`, btn: 'Open decision', to: 'committee', params: { id: er.id } };
@@ -222,7 +222,7 @@ export default function Dashboard() {
                 [
                   ['Intake', 'scope_review'],
                   ['Voting', 'voting'],
-                  ['Your review', 'threshold_met'],
+                  ['Admin Review', 'threshold_met'],
                   ['Exec', 'exec_review'],
                   ['Publish', 'ready_to_publish'],
                 ] as [string, Status][]
