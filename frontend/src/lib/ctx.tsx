@@ -63,7 +63,7 @@ export const STATUS: Record<Status, { label: string; tone: ChipTone }> = {
   ambiguous_review: { label: 'Admin to decide', tone: 'amber' },
   scope_review: { label: 'Scope review', tone: 'amber' },
   voting: { label: 'In voting', tone: 'neutral' },
-  threshold_met: { label: 'Threshold met', tone: 'green' },
+  threshold_met: { label: 'Admin Review', tone: 'green' },
   exec_review: { label: 'Exec review', tone: 'amber' },
   ready_to_publish: { label: 'Ready to publish', tone: 'green' },
   live: { label: 'Live', tone: 'green' },

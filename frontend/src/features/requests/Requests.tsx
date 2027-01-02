@@ -69,7 +69,7 @@ export function RequestsList() {
         const nextVote = all.find((r) => r.status === 'voting');
         const groups: { key: 'active' | 'progress' | 'live' | 'declined'; title: string; sub: string }[] = [
           { key: 'active', title: 'Active · Voting', sub: 'Open ballots. Percentages update as people respond.' },
-          { key: 'progress', title: 'In progress', sub: 'Threshold, admin review, or Executive Committee.' },
+          { key: 'progress', title: 'In progress', sub: 'Admin Review or Executive Committee.' },
           { key: 'live', title: 'Live', sub: 'Published and in force.' },
           { key: 'declined', title: 'Declined or not a policy request', sub: 'Closed without policy change. You can revise and resubmit.' },
         ];
@@ -105,7 +105,7 @@ export function RequestsList() {
                       const last = r.status === 'live' ? `Live since ${fmt(r.effective_at)} (v${r.published_version})`
                         : r.status === 'declined' ? `Declined: ${fmt(r.declined_at)}`
                         : r.status === 'voting' ? `Voting opened: ${fmt(r.voting_opens_at)} · Closes ${fmtDay(r.voting_closes_at)}`
-                        : r.status === 'threshold_met' ? `Threshold met · ${fmt(r.threshold_met_at)}`
+                        : r.status === 'threshold_met' ? `Admin Review · ${fmt(r.threshold_met_at)}`
                         : r.status === 'not_policy' ? 'Not sent to voting — the author can edit and resubmit'
                         : r.status === 'ai_pending' ? 'AI check in progress'
                         : r.status === 'ambiguous_review' ? 'Waiting for the System Admin to decide'

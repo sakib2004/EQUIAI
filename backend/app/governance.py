@@ -5,7 +5,7 @@ Rules (architecture v7 and the validated pilot rules):
   - a group counts only if its turnout is at least the participation floor (50%); a group below the floor contributes 0
     and its weight is NOT redistributed;
   - weighted score = sum over counted groups of weight * (support / votes), rounded half-up to 4 decimals;
-  - score >= trigger (0.60) only TRIGGERS Executive Body review, it is not an approval.
+  - every required group must first reach the participation floor; then score >= trigger (0.60) moves the request to Admin Review.
 Exact rational arithmetic is used so the result matches the SQL tally (numeric) at the boundaries.
 """
 from decimal import Decimal, ROUND_HALF_UP
@@ -34,21 +34,24 @@ def initiator_weights(kind, student_weights):
 def evaluate_vote(kind, student_weights, eligible, voted, support, floor="0.5", trigger="0.6"):
     w = initiator_weights(kind, student_weights)
     floor, trigger = _frac(floor), _frac(trigger)
-    score = Fraction(0); floor_met = {}
+    score = Fraction(0); floor_met = {}; all_required_floor_met = True
     for g in GROUPS:
         e, v, s = int(eligible[g]), int(voted[g]), int(support[g])
         if v < 0 or e < 0 or s < 0 or v > e or s > v:
             raise ValueError(f"inconsistent counts for {g}: eligible={e} voted={v} support={s}")
         ok = bool(e > 0 and v > 0 and Fraction(v, e) >= floor)
         floor_met[g] = ok
+        if w[g] > 0 and not ok:
+            all_required_floor_met = False
         if ok:
             score += w[g] * Fraction(s, v)
     rounded = Decimal(score.numerator) / Decimal(score.denominator)
     rounded = rounded.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
     return dict(weighted_score=float(rounded), participation_floor_met=floor_met,
-                review_triggered=bool(rounded >= Decimal(str(float(trigger)))), trigger=float(trigger),
+                all_required_groups_ready=all_required_floor_met,
+                review_triggered=bool(all_required_floor_met and rounded >= Decimal(str(float(trigger)))), trigger=float(trigger),
                 weights={g: float(w[g]) for g in GROUPS},
-                note="A trigger sends the request to Executive Body review; it is NOT an approval. A group below the "
+                note="A trigger sends the request to Admin Review; it is NOT an approval. Every required group must reach the floor. A group below the "
                      "participation floor contributes 0 and its weight is not redistributed. The System Admin never votes.")
 
 

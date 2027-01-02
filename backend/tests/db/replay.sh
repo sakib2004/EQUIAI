@@ -7,4 +7,4 @@ PSQL="psql -h $HOST -p $PORT -U postgres"
 $PSQL -q -c "drop database if exists $DB" -c "create database $DB encoding 'UTF8' template template0 lc_collate 'C.UTF-8' lc_ctype 'C.UTF-8'"
 P="$PSQL -d $DB -v ON_ERROR_STOP=1 -q"
 $P -f "$HERE/stub.sql"
-for f in "$SB"/migrations/00*.sql "$SB/seed/policies.sql" "$SB/seed/ai_seed.sql"; do echo "applying $(basename $f)"; $P -f "$f" 2>&1 | grep -v NOTICE || true; done
+for f in "$SB"/migrations/[0-9][0-9][0-9]_*.sql "$SB/seed/policies.sql" "$SB/seed/ai_seed.sql"; do echo "applying $(basename $f)"; $P -f "$f" 2>&1 | grep -v NOTICE || true; done

@@ -9,7 +9,7 @@ import { confirmAsync, fmt, fmtDay, STATUS, useApp, useAsync } from '../../lib/c
 import { moderateText, moderationErrorMessage } from '../../lib/moderation';
 
 const steps = (n: number) =>
-  ['Threshold met', 'Admin approval', 'Executive Committee', 'Policy updated'].map((label, i) => ({
+  ['Voting threshold', 'Admin Review', 'Executive Committee', 'Policy updated'].map((label, i) => ({
     label,
     state: (i < n ? 'done' : i === n ? 'current' : 'todo') as 'done' | 'current' | 'todo',
   }));
@@ -71,7 +71,7 @@ export function Approve() {
         <View style={{ width: '100%' }}>
           <ProgressSteps steps={steps(open ? 1 : r.status === 'exec_review' ? 2 : 1)} />
           <Muted size={13} style={{ marginBottom: 4 }}>Policy {r.policies?.code} · {r.title}</Muted>
-          <Serif size={28} style={{ marginBottom: 20 }}>{open ? 'Review before it goes up' : 'Admin approval'}</Serif>
+          <Serif size={28} style={{ marginBottom: 20 }}>{open ? 'Admin Review' : 'Admin approval'}</Serif>
           {!open ? (
             <Card tone="amber" style={{ marginBottom: 16 }}>
               <T size={13}>This request is no longer awaiting Admin approval (status: {STATUS[r.status].label}).</T>
@@ -84,7 +84,7 @@ export function Approve() {
             </Chip>
             <Text style={{ fontFamily: fonts.serif, fontSize: 48, lineHeight: 54, color: colors.ink }}>{t.weighted_pct}%</Text>
             <Muted size={13} style={{ textAlign: 'center' }}>
-              Support vs {t.threshold_pct}% threshold. Trigger only — not an automatic policy change.
+              Weighted support vs {t.threshold_pct}% threshold. Admin Review opens only after every required voting group reaches the participation floor.
             </Muted>
             <Row style={{ gap: 20, marginTop: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
               <View style={{ alignItems: 'center' }}>

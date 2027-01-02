@@ -9,7 +9,7 @@ services:
     env_file: ./backend/.env
     environment:
       MODEL_DIR: /app/models
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081,http://localhost:19006}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081,http://localhost:8082,http://localhost:19006}
     volumes:
       - ./backend/models:/app/models:ro
     ports:

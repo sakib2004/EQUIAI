@@ -118,7 +118,7 @@ export function AiPanel({ r }: { r: Req }) {
     return () => clearTimeout(id);
   }, [status, polls, refresh]);
 
-  const view = useAsync<AiRequestView | null>(async () => (wanted && configured && status !== 'pending' ? await ai.request(r.id).catch(() => null) : null),
+  const view = useAsync<AiRequestView | null>(async () => (wanted && configured && status !== 'pending' ? await ai.request(r.id) : null),
     [r.id, status, r.status, tick, local, wanted, configured]);
 
   if (!wanted) return null;
@@ -141,8 +141,35 @@ export function AiPanel({ r }: { r: Req }) {
       </Card>
     );
   }
+  if (view.loading) {
+    return (
+      <Card tone="tint" style={{ marginBottom: 16 }}>
+        <Kicker>AI check</Kicker>
+        <T size={14} style={{ marginTop: 4 }}>Loading the saved AI prediction…</T>
+      </Card>
+    );
+  }
+  if (view.error) {
+    return (
+      <Card tone="amber" style={{ marginBottom: 16 }}>
+        <Kicker>AI prediction unavailable</Kicker>
+        <T size={13} lh={19} style={{ marginTop: 6 }}>{view.error}</T>
+        <Muted size={12} style={{ marginTop: 6 }}>The request remains available for human review. This message does not change the AI classification or request status.</Muted>
+        <Btn sm variant="outline" title="Retry loading prediction" style={{ marginTop: 10 }} onPress={() => setLocal((x) => x + 1)} />
+        {role === 'admin' && configured ? <Btn sm variant="outline" title="Run AI check again" style={{ marginTop: 8 }} onPress={() => ai.retry(r.id).then(() => { toast('AI check queued'); refresh(); }).catch((e) => toast(e instanceof Error ? e.message : 'Could not queue AI check'))} /> : null}
+      </Card>
+    );
+  }
   const v = view.data; const p = v?.prediction;
-  if (!v || !p) return null;
+  if (!v || !p) {
+    return (
+      <Card tone="amber" style={{ marginBottom: 16 }}>
+        <Kicker>AI prediction not available</Kicker>
+        <T size={13} lh={19} style={{ marginTop: 6 }}>The request is marked as checked, but the backend did not return a linked prediction. An Admin can continue manual review.</T>
+        <Btn sm variant="outline" title="Retry loading prediction" style={{ marginTop: 10 }} onPress={() => setLocal((x) => x + 1)} />
+      </Card>
+    );
+  }
 
   const depth = isAuthor ? v.author?.transparency?.depth : undefined;           // how much explanation the Transparency Agent chose to show the author
   const n = depth ? DEPTH_N[depth] : 5;
@@ -160,6 +187,26 @@ export function AiPanel({ r }: { r: Req }) {
       <Muted size={12} lh={17} style={{ marginTop: 6 }}>{v.pilot_notice || 'Suggestions for Admin review, never policy decisions.'}</Muted>
 
       {p.route_reason ? <T size={13} lh={19} style={{ marginTop: 10 }}>{REASON_TEXT[p.route_reason]}{role === 'admin' || isAuthor ? ' A System Admin decides.' : ''}</T> : null}
+      {role === 'admin' && p.probabilities ? (
+        <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: colors.tint }}>
+          <Muted size={12}>Model 1 classification scores</Muted>
+          {Object.entries(p.probabilities).sort((a, b) => b[1] - a[1]).map(([name, value]) => {
+            const pct = Math.max(0, Math.min(100, value * 100));
+            return (
+              <View key={name} style={{ marginTop: 8 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <T size={12} w="med">{name}</T>
+                  <T size={12} w="semi">{pct.toFixed(1)}%</T>
+                </Row>
+                <View style={{ height: 7, borderRadius: 8, backgroundColor: colors.track, overflow: 'hidden', marginTop: 4 }}>
+                  <View style={{ height: 7, width: `${pct}%`, borderRadius: 8, backgroundColor: colors.ink }} />
+                </View>
+              </View>
+            );
+          })}
+          <Muted size={11} lh={16} style={{ marginTop: 8 }}>These are model scores, not probabilities of factual truth or a final decision. A System Admin must review Ambiguous requests.</Muted>
+        </View>
+      ) : null}
       {p.class === 'Non-policy' && (v.non_policy_reason || r.non_policy_reason) && (isAuthor || role === 'admin') ? (
         <T size={13} lh={19} style={{ marginTop: 10 }}>{v.non_policy_reason || r.non_policy_reason}</T>
       ) : null}
